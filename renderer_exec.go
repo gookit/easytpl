@@ -85,7 +85,8 @@ func (r *Renderer) executeTemplate(tpl *template.Template, v any) ([]byte, error
 
 	r.debugf("execute the template %q, override set func: current_tpl", name)
 	err := tpl.Execute(buf, v)
-	bts := buf.Bytes()
+	// copy the output: after put() the buffer can be reused by another render.
+	bts := append([]byte(nil), buf.Bytes()...)
 
 	// release buffer to pool
 	r.bufPool.put(buf)
