@@ -238,3 +238,27 @@ func TestRenderer_Partial(t *testing.T) {
 	err := r.Partial(bf, "not-exist", nil)
 	is.Error(err)
 }
+
+// writerFunc calls the func on Write.
+type writerFunc func(p []byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+func TestRenderer_Execute_outputNotShared(t *testing.T) {
+	r := easytpl.NewInitialized()
+	r.LoadString("page1", "page for {{ . }}")
+	r.LoadString("page2", "other text {{ . }}")
+
+	// another render that runs before the output is consumed must not change it
+	var got string
+	w := writerFunc(func(p []byte) (int, error) {
+		for i := 0; i < 10; i++ {
+			assert.NoErr(t, r.Partial(new(bytes.Buffer), "page2", "john"))
+		}
+		got = string(p)
+		return len(p), nil
+	})
+
+	assert.NoErr(t, r.Partial(w, "page1", "inhere"))
+	assert.Eq(t, "page for inhere", got)
+}
