@@ -29,6 +29,15 @@ import (
 func (r *Renderer) Render(w io.Writer, tplName string, v any, layout ...string) error {
 	// Apply layout render
 	if layoutName := r.getLayoutName(layout); layoutName != "" {
+		r.requireInit("please call Init() before execute template")
+
+		// the layout funcs hold the page name and data of this render, so
+		// concurrent renders must not share one layout template.
+		if lt := r.layouts.get(r, layoutName); lt != nil {
+			defer r.layouts.put(layoutName, lt)
+			return r.renderLayout(w, lt, tplName, v)
+		}
+
 		r.addLayoutFuncs(layoutName, tplName, v)
 		tplName = layoutName
 	}
@@ -71,6 +80,8 @@ func (r *Renderer) executeByName(name string, v any) ([]byte, error) {
 
 // execute data render by template instance
 func (r *Renderer) executeTemplate(tpl *template.Template, v any) ([]byte, error) {
+	r.layouts.prepare(r)
+
 	// get a buffer from the pool to write to.
 	buf := r.bufPool.get()
 	// name := tpl.Name()
