@@ -18,6 +18,8 @@ import (
 type Renderer struct {
 	Options
 	bufPool *bufferPool
+	// layout template copies, one for each concurrent render
+	layouts *layoutPool
 	// mark renderer is initialized
 	init bool
 	// root It is the root template instance.
@@ -63,6 +65,7 @@ type Renderer struct {
 func NewRenderer(fns ...OptionFn) *Renderer {
 	r := &Renderer{
 		bufPool: newBufferPool(),
+		layouts: &layoutPool{},
 		fileMap: make(map[string]string),
 		Options: Options{
 			Delims:   TplDelims{"{{", "}}"},
@@ -278,6 +281,7 @@ func (r *Renderer) LoadBytes(tplName string, tplText []byte) {
 
 func (r *Renderer) loadBytes(tplName string, bs []byte, waitBase bool) {
 	r.ensureRoot()
+	r.layouts.reset()
 
 	// parse the first line of the text, collect the base template name
 	if r.EnableExtends {
@@ -483,22 +487,26 @@ func (r *Renderer) Root() *template.Template { return r.root }
 
 // Template get template instance by name, if not exists, return nil
 func (r *Renderer) Template(name string) *template.Template {
+	return r.lookup(r.root, r.withExtends, name)
+}
+
+func (r *Renderer) lookup(root *template.Template, withExtends map[string]*template.Template, name string) *template.Template {
 	noExt := r.cleanExt(name)
 
 	// find with extends template
-	if len(r.withExtends) > 0 {
-		if tpl, ok := r.withExtends[noExt]; ok {
+	if len(withExtends) > 0 {
+		if tpl, ok := withExtends[noExt]; ok {
 			return tpl
 		}
-		if tpl, ok := r.withExtends[name]; ok {
+		if tpl, ok := withExtends[name]; ok {
 			return tpl
 		}
 	}
 
 	// find normal template from root
-	tpl := r.root.Lookup(noExt)
+	tpl := root.Lookup(noExt)
 	if tpl == nil && len(noExt) != len(name) {
-		tpl = r.root.Lookup(name)
+		tpl = root.Lookup(name)
 	}
 	return tpl
 }
