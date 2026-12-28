@@ -109,6 +109,14 @@ func TestRenderer_LoadFiles(t *testing.T) {
 	})
 }
 
+func TestRenderer_StringParseError(t *testing.T) {
+	r := easytpl.NewInited()
+	var buf bytes.Buffer
+	err := r.String(&buf, "hello {{", nil)
+	assert.Err(t, err)
+	assert.Eq(t, 0, buf.Len())
+}
+
 func TestRenderer_String(t *testing.T) {
 	is := assert.New(t)
 	r := easytpl.NewRenderer()
