@@ -65,8 +65,11 @@ func (r *Renderer) Execute(w io.Writer, tplName string, v any) (err error) {
 // String render a template string with data
 func (r *Renderer) String(w io.Writer, tplText string, v any) error {
 	// must create a new tmp template instance
-	t := r.newTemplate("string-tpl")
-	return template.Must(t.Parse(tplText)).Execute(w, v)
+	t, err := r.newTemplate("string-tpl").Parse(tplText)
+	if err != nil {
+		return err
+	}
+	return t.Execute(w, v)
 }
 
 // execute data render by template name
